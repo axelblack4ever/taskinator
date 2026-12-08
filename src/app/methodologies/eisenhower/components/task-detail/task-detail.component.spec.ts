@@ -1,22 +1,27 @@
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
-
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ModalController } from '@ionic/angular/standalone';
 import { TaskDetailComponent } from './task-detail.component';
 
 describe('TaskDetailComponent', () => {
-  let component: TaskDetailComponent;
+  const task = { id: 1, title: 'Review task' };
   let fixture: ComponentFixture<TaskDetailComponent>;
+  let dismiss: jasmine.Spy;
 
-  beforeEach(waitForAsync(() => {
-    TestBed.configureTestingModule({
+  beforeEach(async () => {
+    dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    await TestBed.configureTestingModule({
       imports: [TaskDetailComponent],
+      providers: [{ provide: ModalController, useValue: { dismiss } }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TaskDetailComponent);
-    component = fixture.componentInstance;
+    fixture.componentRef.setInput('task', task);
     fixture.detectChanges();
-  }));
+  });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('returns the completed task when closing the modal', () => {
+    fixture.componentInstance.completeTask();
+
+    expect(dismiss).toHaveBeenCalledOnceWith({ completed: true, task });
   });
 });

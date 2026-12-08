@@ -1,17 +1,27 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { ToastController } from '@ionic/angular/standalone';
+import { of } from 'rxjs';
+import { AuthService } from '../services/auth.service';
 import { LoginPage } from './login.page';
 
 describe('LoginPage', () => {
-  let component: LoginPage;
-  let fixture: ComponentFixture<LoginPage>;
-
-  beforeEach(() => {
-    fixture = TestBed.createComponent(LoginPage);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [LoginPage],
+      providers: [
+        provideRouter([{ path: 'login', component: LoginPage }]),
+        { provide: AuthService, useValue: { isAuthenticated: () => of(false) } },
+        { provide: ToastController, useValue: {} },
+      ],
+    }).compileComponents();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('reads the redirect destination from the query string', async () => {
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/login?redirectUrl=%2Ftabs%2Ftoday%3Ffilter%3Doverdue', LoginPage);
+
+    expect(page.redirectUrl).toBe('/tabs/today?filter=overdue');
   });
 });
