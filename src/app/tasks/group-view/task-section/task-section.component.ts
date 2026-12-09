@@ -1,6 +1,7 @@
-import { Component, Input } from '@angular/core';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { TaskActionsComponent } from '../../task-actions.component';
 import { CommonModule } from '@angular/common';
-import { IonList, IonItem, IonLabel, IonItemSliding, IonItemOptions, IonItemOption, IonSelect, IonSelectOption } from '@ionic/angular/standalone';
+import { IonList, IonItem, IonLabel, IonSelect, IonSelectOption } from '@ionic/angular/standalone';
 import { TaskDetailResponse } from '../../../models/task.model';
 import { FormsModule } from '@angular/forms';
 
@@ -9,12 +10,14 @@ import { FormsModule } from '@angular/forms';
   templateUrl: './task-section.component.html',
   styleUrls: ['./task-section.component.scss'],
   standalone: true,
-  imports: [CommonModule, IonList, IonItem, IonLabel, IonItemSliding, IonItemOptions, IonItemOption, IonSelect, IonSelectOption, FormsModule]
+  imports: [CommonModule, IonList, IonItem, IonLabel, IonSelect, IonSelectOption, TaskActionsComponent, FormsModule]
 })
 export class TaskSectionComponent {
   @Input() title = '';
   @Input() tasks: TaskDetailResponse[] = [];
   @Input() color = 'black';
+
+  @Output() taskDeleted = new EventEmitter<void>();
 
   collapsed = false;
   sort = 'date';

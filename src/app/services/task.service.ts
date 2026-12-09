@@ -238,11 +238,17 @@ export class TaskService {
       }
       
       const updatedTask = await this.supabase.update('tasks', taskId, updates);
+      const { description, due_date, ...otherUpdates } = updates;
+      const cachedUpdates = {
+        ...otherUpdates,
+        ...('description' in updates ? { description: description ?? undefined } : {}),
+        ...('due_date' in updates ? { due_date: due_date ?? undefined } : {}),
+      };
       
       // Actualizamos el estado local
       const currentTasks = this._tasks.value;
       const updatedTasks = currentTasks.map(task => 
-        task.id === taskId ? { ...task, ...updates } : task
+        task.id === taskId ? { ...task, ...cachedUpdates } : task
       );
       this._tasks.next(updatedTasks);
       
@@ -251,7 +257,7 @@ export class TaskService {
       const taskInToday = todayTasks.findIndex(t => t.id === taskId);
       if (taskInToday >= 0) {
         const updatedTodayTasks = [...todayTasks];
-        updatedTodayTasks[taskInToday] = { ...updatedTodayTasks[taskInToday], ...updates };
+        updatedTodayTasks[taskInToday] = { ...updatedTodayTasks[taskInToday], ...cachedUpdates };
         this._todayTasks.next(updatedTodayTasks);
       }
       
@@ -262,7 +268,7 @@ export class TaskService {
         const updatedOverdueAndTodayTasks = [...overdueAndTodayTasks];
         updatedOverdueAndTodayTasks[taskInOverdueAndToday] = { 
           ...updatedOverdueAndTodayTasks[taskInOverdueAndToday], 
-          ...updates 
+          ...cachedUpdates
         };
         
         // Re-ordenar las tareas según nuestros criterios

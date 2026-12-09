@@ -129,13 +129,14 @@ export class SupabaseService {
         .from(table)
         .update(updates)
         .eq('id', id)
-        .select();
+        .select()
+        .single();
       
       if (error) {
         throw error;
       }
       
-      return data[0];
+      return data;
     } catch (error) {
       const appError = this.errorService.handleError(error, { 
         operation: 'update', 
@@ -158,7 +159,9 @@ export class SupabaseService {
       const { error } = await this.supabase
         .from(table)
         .delete()
-        .eq('id', id);
+        .eq('id', id)
+        .select('id')
+        .single();
       
       if (error) {
         throw error;

@@ -2,7 +2,7 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { 
   IonContent, 
   IonHeader, 
@@ -40,7 +40,6 @@ import {
   construct
 } from 'ionicons/icons';
 import { TaskService } from '../../services/task.service';
-import { ErrorService } from '../../services/error.service';
 import { CreateTaskRequest, TaskPriority, TaskType } from '../../models/task.model';
 
 @Component({
@@ -132,14 +131,20 @@ export class NewTaskPage implements OnInit {
   ];
   
   isLoading = false;
+  readonly returnUrl: string;
+  readonly editId: string | null;
+  editReady = false;
+  loadError = false;
   showToast = false;
   toastMessage = '';
   
   constructor(
     private router: Router,
-    private taskService: TaskService,
-    private errorService: ErrorService
+    route: ActivatedRoute,
+    private taskService: TaskService
   ) {
+    this.editId = route.snapshot.paramMap.get('taskId');
+    this.returnUrl = route.snapshot.queryParamMap.get('from') === 'tasks' ? '/tabs/tasks' : '/tabs/today';
     addIcons({
       calendar,
       flag,
@@ -152,12 +157,36 @@ export class NewTaskPage implements OnInit {
     });
   }
 
-  ngOnInit() {
-    console.log('NewTaskPage initialized');
-    // Aquí cargaríamos las categorías desde un servicio de categorías
+  async ngOnInit() {
+    if (this.editId === null) return;
+
+    this.isLoading = true;
+    try {
+      const id = Number(this.editId);
+      if (!/^[1-9]\d*$/.test(this.editId) || !Number.isSafeInteger(id)) throw new Error('ID inválido');
+      const task = await this.taskService.getTaskDetails(id);
+      if (!task) throw new Error('Tarea no disponible');
+      this.newTask = {
+        title: task.title,
+        description: task.description ?? '',
+        category_id: task.category_id ?? null,
+        due_date: task.due_date ?? '',
+        priority: task.priority,
+        task_type: task.task_type ?? null,
+        isImportant: task.is_important,
+        isFrog: task.is_frog,
+        tags: Array.isArray(task.tags) ? [...task.tags] : [],
+      };
+      this.editReady = true;
+    } catch {
+      this.loadError = true;
+    } finally {
+      this.isLoading = false;
+    }
   }
   
   async saveTask() {
+    if (this.isLoading || (this.editId !== null && !this.editReady)) return;
     if (!this.newTask.title.trim()) {
       this.toastMessage = 'El título es obligatorio';
       this.showToast = true;
@@ -169,7 +198,7 @@ export class NewTaskPage implements OnInit {
     try {
       // Convertir los datos del formulario al formato requerido por el servicio
       const taskRequest: CreateTaskRequest = {
-        title: this.newTask.title,
+        title: this.newTask.title.trim(),
         description: this.newTask.description || undefined,
         due_date: this.newTask.due_date,
         priority: this.newTask.priority as TaskPriority,
@@ -181,19 +210,20 @@ export class NewTaskPage implements OnInit {
       };
       
       // Guardar la tarea utilizando el servicio
-      const createdTask = await this.taskService.createTask(taskRequest);
+      if (this.editId !== null) {
+        await this.taskService.updateTask(Number(this.editId), {
+          ...taskRequest,
+          description: this.newTask.description.trim() || null,
+          due_date: this.newTask.due_date || null,
+          tags: [...this.newTask.tags],
+        });
+      } else {
+        await this.taskService.createTask(taskRequest);
+      }
+      await this.router.navigateByUrl(this.returnUrl, { replaceUrl: true });
       
-      this.toastMessage = 'Tarea creada correctamente';
-      this.showToast = true;
-      
-      // Navegar a la página anterior
-      setTimeout(() => {
-        this.router.navigateByUrl('/tabs/today', { replaceUrl: true });
-      }, 1500);
-      
-    } catch (error) {
-      // El error ya ha sido manejado en el servicio, no necesitamos hacer nada más aquí
-      console.error('Error al crear la tarea:', error);
+    } catch {
+      // El servicio informa del error; se conserva el formulario para reintentar.
     } finally {
       this.isLoading = false;
     }

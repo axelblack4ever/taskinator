@@ -2,14 +2,16 @@
 <ion-header [translucent]="true">
   <ion-toolbar>
     <ion-buttons slot="start">
-      <ion-back-button defaultHref="/tabs/today"></ion-back-button>
+      <ion-back-button [defaultHref]="returnUrl"></ion-back-button>
     </ion-buttons>
-    <ion-title>Nueva Tarea</ion-title>
+    <ion-title>{{ editId === null ? 'Nueva tarea' : 'Editar tarea' }}</ion-title>
   </ion-toolbar>
 </ion-header>
 
 <ion-content [fullscreen]="true" class="ion-padding">
-  <ion-list>
+  <p *ngIf="loadError" role="alert" class="ion-padding">No se pudo cargar la tarea.</p>
+  <p *ngIf="editId !== null && isLoading && !editReady" class="ion-padding">Cargando tarea…</p>
+  <ion-list *ngIf="editId === null || editReady">
     <ion-item>
       <ion-input 
         label="Título" 
@@ -144,10 +146,10 @@
     </div>
   </ion-list>
   
-  <div class="ion-padding">
+  <div class="ion-padding" *ngIf="editId === null || editReady">
     <ion-button expand="block" (click)="saveTask()" [disabled]="isLoading">
       <ion-icon name="save" slot="start"></ion-icon>
-      <span *ngIf="!isLoading">Guardar Tarea</span>
+      <span *ngIf="!isLoading">{{ editId === null ? 'Guardar Tarea' : 'Guardar cambios' }}</span>
       <ion-spinner *ngIf="isLoading" name="crescent"></ion-spinner>
     </ion-button>
   </div>

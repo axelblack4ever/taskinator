@@ -22,6 +22,7 @@ import {
   IonIcon,
   ToastController
 } from '@ionic/angular/standalone';
+import { TaskActionsComponent } from '../tasks/task-actions.component';
 import { TaskService } from '../services/task.service';
 import { TaskDetailResponse } from '../models/task.model';
 import { Subscription } from 'rxjs';
@@ -37,6 +38,7 @@ import { add } from 'ionicons/icons';
     CommonModule, 
     FormsModule,
     RouterLink,
+    TaskActionsComponent,
     IonContent, 
     IonHeader, 
     IonTitle, 
@@ -85,8 +87,10 @@ export class TodayPage implements OnInit, OnDestroy {
       })
     );
     
-    // Cargar las tareas de hoy
-    this.loadTodayTasks();
+  }
+
+  ionViewWillEnter() {
+    void this.loadTodayTasks();
   }
   
   ngOnDestroy() {

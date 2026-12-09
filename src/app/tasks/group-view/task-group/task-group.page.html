@@ -16,7 +16,7 @@
     <a routerLink="/tabs/statistics">Ver estadísticas avanzadas</a>
   </div>
 
-  <app-task-section [title]="'Overdue Tasks'" [tasks]="overdue" color="maroon"></app-task-section>
-  <app-task-section [title]="'Pending Tasks'" [tasks]="pending" color="olive"></app-task-section>
-  <app-task-section [title]="'Completed Tasks'" [tasks]="completed" color="black"></app-task-section>
+  <app-task-section [title]="'Overdue Tasks'" [tasks]="overdue" color="maroon" (taskDeleted)="loadTasks()"></app-task-section>
+  <app-task-section [title]="'Pending Tasks'" [tasks]="pending" color="olive" (taskDeleted)="loadTasks()"></app-task-section>
+  <app-task-section [title]="'Completed Tasks'" [tasks]="completed" color="black" (taskDeleted)="loadTasks()"></app-task-section>
 </ion-content>

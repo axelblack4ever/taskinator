@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TodayPage } from './today.page';
 
@@ -6,6 +7,7 @@ describe('TodayPage', () => {
   let fixture: ComponentFixture<TodayPage>;
 
   beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
     fixture = TestBed.createComponent(TodayPage);
     component = fixture.componentInstance;
     fixture.detectChanges();

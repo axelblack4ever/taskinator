@@ -49,6 +49,7 @@
             Rana
           </ion-badge>
         </div>
+        <app-task-actions *ngIf="task.id != null" [taskId]="task.id!"></app-task-actions>
       </ion-label>
         <ion-checkbox 
           slot="end" 

@@ -61,9 +61,9 @@ export interface CreateTaskRequest {
  */
 export interface UpdateTaskRequest {
   title?: string;
-  description?: string;
+  description?: string | null;
   completed?: boolean;
-  due_date?: string;
+  due_date?: string | null;
   priority?: TaskPriority;
   category_id?: number;
   task_type?: TaskType;
