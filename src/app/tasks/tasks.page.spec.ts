@@ -47,6 +47,22 @@ describe('TasksPage', () => {
     expect(rows[2]).not.toMatch(/[0-9]{2}[/][0-9]{2}[/][0-9]{4}/);
   });
 
+  it('moves pending tasks at local midnight without adding undated or completed ones to overdue', () => {
+    const taskForToday = task('Hoy anterior', '2026-12-09');
+    const without = task('Sin fecha');
+    const done = task('Terminada', '2026-12-09', true);
+    component.refreshCalendar(new Date(2026, 11, 9, 23, 59));
+    expect(component.visibleTasks([taskForToday, without, done])).toEqual([taskForToday, without, done]);
+    component.refreshCalendar(new Date(2026, 11, 10, 0, 0));
+    expect(component.visibleTasks([taskForToday, without, done])).toEqual([without, done]);
+    component.showOverdue = true;
+    expect(component.visibleTasks([taskForToday, without, done])).toEqual([taskForToday]);
+    component.search = 'NO COINCIDE';
+    expect(component.visibleTasks([taskForToday, without, done])).toEqual([]);
+    component.search = 'HOY';
+    expect(component.visibleTasks([taskForToday, without, done])).toEqual([taskForToday]);
+  });
+
   it('switches between non-overdue and overdue lists, without mixing them', () => {
     tasks$.next([task('Pendiente antigua', '2000-01-01'), task('Sin programar')]);
     fixture.detectChanges();

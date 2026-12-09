@@ -65,12 +65,12 @@ export interface UpdateTaskRequest {
   completed?: boolean;
   due_date?: string | null;
   priority?: TaskPriority;
-  category_id?: number;
-  task_type?: TaskType;
+  category_id?: number | null;
+  task_type?: TaskType | null;
   is_important?: boolean;
   is_frog?: boolean;
   tags?: string[];
-  completed_at?: string;
+  completed_at?: string | null;
 }
 
 /**

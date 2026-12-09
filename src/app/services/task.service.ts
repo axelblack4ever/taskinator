@@ -3,6 +3,7 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { SupabaseService } from './supabase.service';
+import { localCalendarDay } from '../models/task-calendar';
 import { ErrorService } from './error.service';
 import {
   Task,
@@ -26,6 +27,7 @@ export class TaskService {
   private _todayTasks = new BehaviorSubject<TaskDetailResponse[]>([]);
   private _overdueAndTodayTasks = new BehaviorSubject<TaskDetailResponse[]>([]);
   private _loading = new BehaviorSubject<boolean>(false);
+  private todayRequest = 0;
 
   constructor(
     private supabase: SupabaseService,
@@ -52,14 +54,16 @@ export class TaskService {
   }
 
   /**
-   * Carga las tareas para hoy (utilizando la vista today_tasks)
+   * Consulta la fecha civil del usuario, no el día UTC del servidor.
    */
-  async loadTodayTasks(): Promise<void> {
+  async loadTodayTasks(day = localCalendarDay()): Promise<void> {
+    const request = ++this.todayRequest;
     this._loading.next(true);
     try {
-      const data = await this.supabase.query('today_tasks', query => 
-        query.select('*').order('priority', { ascending: false })
+      const data = await this.supabase.query('task_details', query =>
+        query.select('*').eq('due_date', day).order('priority', { ascending: false })
       );
+      if (request !== this.todayRequest) return;
       
       // Procesar los datos para asegurar compatibilidad con la interfaz
       const processedData: TaskDetailResponse[] = data.map((task: TaskDetailResponse) => {
@@ -73,11 +77,10 @@ export class TaskService {
       
       this._todayTasks.next(processedData);
     } catch (error) {
-      const appError = this.errorService.handleError(error, { operation: 'loadTodayTasks' });
-      await this.errorService.showErrorMessage(appError);
-      throw appError;
+      if (request !== this.todayRequest) return;
+      throw this.errorService.handleError(error, { operation: 'loadTodayTasks' });
     } finally {
-      this._loading.next(false);
+      if (request === this.todayRequest) this._loading.next(false);
     }
   }
 
@@ -217,7 +220,6 @@ export class TaskService {
     } catch (error) {
       const appError = this.errorService.handleError(error, { 
         operation: 'createTask',
-        taskRequest 
       });
       await this.errorService.showErrorMessage(appError);
       throw appError;
@@ -232,18 +234,14 @@ export class TaskService {
   async updateTask(taskId: number, updates: UpdateTaskRequest): Promise<Task> {
     this._loading.next(true);
     try {
-      // Si se está actualizando el estado completado, añadir la fecha de completado
-      if (updates.completed !== undefined) {
-        updates.completed_at = updates.completed ? new Date().toISOString() : undefined;
-      }
-      
-      const updatedTask = await this.supabase.update('tasks', taskId, updates);
-      const { description, due_date, ...otherUpdates } = updates;
-      const cachedUpdates = {
-        ...otherUpdates,
-        ...('description' in updates ? { description: description ?? undefined } : {}),
-        ...('due_date' in updates ? { due_date: due_date ?? undefined } : {}),
+      const patch: UpdateTaskRequest = {
+        ...updates,
+        ...(updates.completed !== undefined ? {
+          completed_at: updates.completed ? new Date().toISOString() : null,
+        } : {}),
       };
+      const updatedTask = await this.supabase.update('tasks', taskId, patch);
+      const cachedUpdates = { ...updatedTask };
       
       // Actualizamos el estado local
       const currentTasks = this._tasks.value;
@@ -280,8 +278,7 @@ export class TaskService {
     } catch (error) {
       const appError = this.errorService.handleError(error, { 
         operation: 'updateTask',
-        taskId,
-        updates
+        taskId
       });
       await this.errorService.showErrorMessage(appError);
       throw appError;
@@ -324,11 +321,7 @@ export class TaskService {
    * Marca una tarea como completada o pendiente
    */
   async toggleTaskCompletion(taskId: number, completed: boolean): Promise<Task> {
-    const updates: UpdateTaskRequest = { 
-      completed,
-      completed_at: completed ? new Date().toISOString() : undefined
-    };
-    return this.updateTask(taskId, updates);
+    return this.updateTask(taskId, { completed });
   }
 
   /**

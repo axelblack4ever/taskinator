@@ -28,6 +28,7 @@ import {
   chevronUp,
   albums, settings } from 'ionicons/icons';
 import { Subscription } from 'rxjs';
+import { TASK_CATEGORIES } from './models/task-catalog';
 import { AuthService } from './services/auth.service';
 
 @Component({
@@ -85,14 +86,9 @@ export class AppComponent implements OnInit, OnDestroy {
       title: 'Categorías',
       icon: 'folder',
       open: false,
-      categories: [
-        { title: 'Personal', value: 1, type: 'category', icon: 'person' },
-        { title: 'Pareja', value: 2, type: 'category', icon: 'heart' },
-        { title: 'Hijos', value: 3, type: 'category', icon: 'people' },
-        { title: 'Familia', value: 4, type: 'category', icon: 'people' },
-        { title: 'Amigos', value: 5, type: 'category', icon: 'people' },
-        { title: 'Otros', value: 6, type: 'category', icon: 'folder-open' }
-      ]
+      categories: TASK_CATEGORIES.map(({ id, name, icon }) => ({
+        title: name, value: id, type: 'category', icon,
+      }))
     },
     {
       title: 'Etiquetas',

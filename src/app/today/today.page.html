@@ -24,7 +24,11 @@
     <p>Cargando tareas...</p>
   </div>
   
-  <ion-list *ngIf="!isLoading">
+  <div *ngIf="!isLoading && loadError" class="ion-padding">
+    <p role="alert">No se pudieron cargar las tareas de hoy.</p>
+    <ion-button fill="clear" (click)="loadTodayTasks()">Reintentar</ion-button>
+  </div>
+  <ion-list *ngIf="!isLoading && !loadError">
     <div *ngIf="todayTasks.length === 0" class="ion-padding ion-text-center">
       <h2>¡Todo al día!</h2>
       <p>No tienes tareas pendientes para hoy.</p>

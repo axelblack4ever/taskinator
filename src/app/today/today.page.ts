@@ -1,5 +1,5 @@
 // src/app/today/today.page.ts
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, HostListener, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -23,6 +23,7 @@ import {
   ToastController
 } from '@ionic/angular/standalone';
 import { TaskActionsComponent } from '../tasks/task-actions.component';
+import { localCalendarDay } from '../models/task-calendar';
 import { TaskService } from '../services/task.service';
 import { TaskDetailResponse } from '../models/task.model';
 import { Subscription } from 'rxjs';
@@ -58,7 +59,17 @@ import { add } from 'ionicons/icons';
   ]
 })
 export class TodayPage implements OnInit, OnDestroy {
-  todayTasks: TaskDetailResponse[] = [];
+  private loadedTasks: TaskDetailResponse[] = [];
+  private activeDay = localCalendarDay();
+  private calendarTimer?: ReturnType<typeof setInterval>;
+  private viewActive = false;
+  private refreshRequest = 0;
+  loadError = false;
+
+  get todayTasks(): TaskDetailResponse[] {
+    const today = localCalendarDay();
+    return this.loadedTasks.filter(task => task.due_date === today);
+  }
   isLoading = false;
   private subscriptions: Subscription[] = [];
   
@@ -76,7 +87,7 @@ export class TodayPage implements OnInit, OnDestroy {
     // Suscribirse a los cambios en las tareas de hoy
     this.subscriptions.push(
       this.taskService.todayTasks$.subscribe(tasks => {
-        this.todayTasks = tasks;
+        this.loadedTasks = tasks;
       })
     );
     
@@ -90,29 +101,45 @@ export class TodayPage implements OnInit, OnDestroy {
   }
 
   ionViewWillEnter() {
+    this.ionViewDidLeave();
+    this.viewActive = true;
     void this.loadTodayTasks();
+    this.calendarTimer = setInterval(() => this.refreshAfterDayChange(), 15_000);
+  }
+
+  ionViewDidLeave() {
+    this.viewActive = false;
+    clearInterval(this.calendarTimer);
+  }
+
+  @HostListener('document:visibilitychange')
+  refreshAfterDayChange() {
+    if (this.viewActive && localCalendarDay() !== this.activeDay) {
+      this.loadedTasks = [];
+      void this.loadTodayTasks();
+    }
   }
   
   ngOnDestroy() {
+    this.ionViewDidLeave();
     // Limpiar suscripciones al destruir el componente
     this.subscriptions.forEach(sub => sub.unsubscribe());
   }
   
   async loadTodayTasks() {
+    const request = ++this.refreshRequest;
+    this.activeDay = localCalendarDay();
+    this.loadError = false;
     try {
-      await this.taskService.loadTodayTasks();
-    } catch (error) {
-      console.error('Error cargando tareas de hoy:', error);
-      this.showToast('Error al cargar las tareas');
+      await this.taskService.loadTodayTasks(this.activeDay);
+    } catch {
+      if (request === this.refreshRequest) this.loadError = true;
     }
   }
   
   async doRefresh(event: any) {
     try {
-      await this.taskService.loadTodayTasks();
-    } catch (error) {
-      console.error('Error actualizando tareas:', error);
-      this.showToast('Error al actualizar las tareas');
+      await this.loadTodayTasks();
     } finally {
       event.target.complete();
     }

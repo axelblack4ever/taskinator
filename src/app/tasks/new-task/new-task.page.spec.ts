@@ -56,6 +56,27 @@ describe('NewTaskPage edit mode', () => {
     expect(navigateByUrl).toHaveBeenCalledOnceWith('/tabs/tasks', { replaceUrl: true });
   });
 
+  it('preserves the form and does not navigate when saving fails, then allows a retry', async () => {
+    await page.ngOnInit();
+    page.newTask.title = 'Mi borrador';
+    page.newTask.description = 'No se debe perder';
+    page.newTask.category_id = 2;
+    page.hasDueDate = false;
+    updateTask.and.rejectWith(new Error('Network failed'));
+    await page.saveTask();
+    expect(page.saveError).toContain('No se pudo guardar');
+    expect(page.newTask.title).toBe('Mi borrador');
+    expect(page.newTask.description).toBe('No se debe perder');
+    expect(page.newTask.category_id).toBe(2);
+    expect(page.isLoading).toBeFalse();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    updateTask.and.resolveTo({});
+    await page.saveTask();
+    expect(updateTask.calls.mostRecent().args[1].due_date).toBeNull();
+    expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    expect(page.saveError).toBe('');
+  });
+
   it('does not save if the task could not be loaded', async () => {
     getTaskDetails.and.rejectWith(new Error('No matching row'));
     await page.ngOnInit();
@@ -64,4 +85,23 @@ describe('NewTaskPage edit mode', () => {
     expect(updateTask).not.toHaveBeenCalled();
     expect(createTask).not.toHaveBeenCalled();
   });
+});
+
+describe('NewTaskPage create mode', () => {
+  for (const [from, withDate] of [['tasks', false], ['today', true]] as const) {
+    it(`only proposes a date automatically when opened from Hoy (from=${from})`, async () => {
+      const route = { snapshot: { paramMap: convertToParamMap({}), queryParamMap: convertToParamMap({ from }) } };
+      const navigateByUrl = jasmine.createSpy().and.resolveTo(true);
+      const createTask = jasmine.createSpy().and.resolveTo({});
+      const page = new NewTaskPage({ navigateByUrl } as unknown as Router,
+        route as ActivatedRoute, { createTask } as unknown as TaskService);
+      page.newTask.title = 'Solo título';
+      expect(page.hasDueDate).toBe(withDate);
+      await page.saveTask();
+      expect(createTask.calls.mostRecent().args[0].due_date)
+        .toBe(withDate ? page.newTask.due_date : undefined);
+      expect(createTask.calls.mostRecent().args[0].category_id).toBeUndefined();
+      expect(createTask.calls.mostRecent().args[0].task_type).toBeUndefined();
+    });
+  }
 });

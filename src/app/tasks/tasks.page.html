@@ -10,6 +10,9 @@
     <ion-button *ngIf="!loading && !loadError" fill="outline" (click)="showOverdue = !showOverdue">
       {{ showOverdue ? 'Volver a tareas' : 'Mostrar vencidas' }}
     </ion-button>
+    <ion-searchbar *ngIf="!loading && !loadError" [(ngModel)]="search"
+      aria-label="Buscar por título" placeholder="Buscar por título"></ion-searchbar>
+    <p *ngIf="stateError" role="alert">{{ stateError }}</p>
     <p *ngIf="loading">Cargando tareas…</p>
     <p *ngIf="loadError" role="alert">No se pudieron cargar las tareas.</p>
     <ion-button *ngIf="loadError" fill="clear" (click)="ionViewWillEnter()">Reintentar</ion-button>
@@ -19,7 +22,7 @@
       <ng-container *ngIf="visibleTasks(tasks) as visible">
         <h2 *ngIf="showOverdue" class="ion-padding-horizontal" id="overdue-heading">Vencidas</h2>
         <p *ngIf="visible.length === 0" class="ion-padding" role="status">
-          {{ showOverdue ? 'No tienes tareas vencidas.' : (tasks.length ? 'No tienes otras tareas.' : 'Aún no tienes tareas.') }}
+          {{ search.trim() ? 'No hay resultados para esa búsqueda.' : (showOverdue ? 'No tienes tareas vencidas.' : (tasks.length ? 'No tienes otras tareas.' : 'Aún no tienes tareas.')) }}
         </p>
         <ion-list *ngIf="visible.length" [attr.aria-labelledby]="showOverdue ? 'overdue-heading' : null">
           <ion-item *ngFor="let task of visible">
@@ -28,6 +31,10 @@
               <p *ngIf="task.description">{{ task.description }}</p>
               <p *ngIf="task.due_date as dueDate">{{ formatDueDate(dueDate) }}</p>
               <p *ngIf="task.completed">Completada</p>
+              <ion-button *ngIf="task.id != null" fill="clear" size="small"
+                [disabled]="changing.has(task.id!)" (click)="changeCompletion(task)">
+                {{ task.completed ? 'Reabrir' : 'Completar' }}
+              </ion-button>
               <app-task-actions *ngIf="task.id != null" [taskId]="task.id!" [returnToTasks]="true"></app-task-actions>
             </ion-label>
           </ion-item>

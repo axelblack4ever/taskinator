@@ -21,7 +21,6 @@ import {
   IonDatetimeButton,
   IonModal,
   IonButton,
-  IonToast,
   IonIcon,
   IonCheckbox,
   IonChip,
@@ -39,6 +38,8 @@ import {
   rocket,
   construct
 } from 'ionicons/icons';
+import { localCalendarDay } from '../../models/task-calendar';
+import { TASK_CATEGORIES } from '../../models/task-catalog';
 import { TaskService } from '../../services/task.service';
 import { CreateTaskRequest, TaskPriority, TaskType } from '../../models/task.model';
 
@@ -67,7 +68,6 @@ import { CreateTaskRequest, TaskPriority, TaskType } from '../../models/task.mod
     IonDatetimeButton,
     IonModal,
     IonButton,
-    IonToast,
     IonIcon,
     IonCheckbox,
     IonChip,
@@ -81,7 +81,7 @@ export class NewTaskPage implements OnInit {
     title: '',
     description: '',
     category_id: null as number | null,
-    due_date: new Date().toISOString().split('T')[0],
+    due_date: localCalendarDay(),
     priority: 0,
     task_type: null as string | null,
     isImportant: false,
@@ -89,15 +89,7 @@ export class NewTaskPage implements OnInit {
     tags: [] as string[]
   };
   
-  // Datos de ejemplo para categorías - en un caso real, vendrían de un servicio
-  categories: any[] = [
-    { id: 1, name: 'Personal', color: '#FF5733' },
-    { id: 2, name: 'Trabajo', color: '#33A1FF' },
-    { id: 3, name: 'Estudios', color: '#33FF57' },
-    { id: 4, name: 'Familia', color: '#8A33FF' },
-    { id: 5, name: 'Amigos', color: '#FF33A8' },
-    { id: 6, name: 'Pareja', color: '#FF3355' }
-  ];
+  readonly categories = TASK_CATEGORIES;
 
   // Tipos de tarea con descripciones
   taskTypes = [
@@ -135,8 +127,8 @@ export class NewTaskPage implements OnInit {
   readonly editId: string | null;
   editReady = false;
   loadError = false;
-  showToast = false;
-  toastMessage = '';
+  hasDueDate = false;
+  saveError = '';
   
   constructor(
     private router: Router,
@@ -145,6 +137,7 @@ export class NewTaskPage implements OnInit {
   ) {
     this.editId = route.snapshot.paramMap.get('taskId');
     this.returnUrl = route.snapshot.queryParamMap.get('from') === 'tasks' ? '/tabs/tasks' : '/tabs/today';
+    this.hasDueDate = this.editId === null && this.returnUrl === '/tabs/today';
     addIcons({
       calendar,
       flag,
@@ -170,13 +163,14 @@ export class NewTaskPage implements OnInit {
         title: task.title,
         description: task.description ?? '',
         category_id: task.category_id ?? null,
-        due_date: task.due_date ?? '',
+        due_date: task.due_date ?? localCalendarDay(),
         priority: task.priority,
         task_type: task.task_type ?? null,
         isImportant: task.is_important,
         isFrog: task.is_frog,
         tags: Array.isArray(task.tags) ? [...task.tags] : [],
       };
+      this.hasDueDate = !!task.due_date;
       this.editReady = true;
     } catch {
       this.loadError = true;
@@ -187,9 +181,9 @@ export class NewTaskPage implements OnInit {
   
   async saveTask() {
     if (this.isLoading || (this.editId !== null && !this.editReady)) return;
+    this.saveError = '';
     if (!this.newTask.title.trim()) {
-      this.toastMessage = 'El título es obligatorio';
-      this.showToast = true;
+      this.saveError = 'Escribe un título para guardar la tarea.';
       return;
     }
     
@@ -200,7 +194,7 @@ export class NewTaskPage implements OnInit {
       const taskRequest: CreateTaskRequest = {
         title: this.newTask.title.trim(),
         description: this.newTask.description || undefined,
-        due_date: this.newTask.due_date,
+        due_date: this.hasDueDate ? this.newTask.due_date.slice(0, 10) : undefined,
         priority: this.newTask.priority as TaskPriority,
         category_id: this.newTask.category_id || undefined,
         task_type: this.newTask.task_type as TaskType || undefined,
@@ -214,7 +208,9 @@ export class NewTaskPage implements OnInit {
         await this.taskService.updateTask(Number(this.editId), {
           ...taskRequest,
           description: this.newTask.description.trim() || null,
-          due_date: this.newTask.due_date || null,
+          due_date: taskRequest.due_date ?? null,
+          category_id: this.newTask.category_id,
+          task_type: taskRequest.task_type ?? null,
           tags: [...this.newTask.tags],
         });
       } else {
@@ -223,7 +219,7 @@ export class NewTaskPage implements OnInit {
       await this.router.navigateByUrl(this.returnUrl, { replaceUrl: true });
       
     } catch {
-      // El servicio informa del error; se conserva el formulario para reintentar.
+      this.saveError = 'No se pudo guardar la tarea. Lo que escribiste sigue aquí; comprueba la conexión y vuelve a intentarlo.';
     } finally {
       this.isLoading = false;
     }
