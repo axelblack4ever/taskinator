@@ -36,6 +36,17 @@ describe('TasksPage', () => {
     expect(component.visibleTasks([yesterday, ...others], now)).toEqual([yesterday]);
   });
 
+  it('displays the stored calendar date without shifting it to the previous day', () => {
+    tasks$.next([task('Con fecha', '2026-12-09', true), task('Cambio de año', '2027-01-01'), task('Sin fecha')]);
+    fixture.detectChanges();
+    const host: HTMLElement = fixture.nativeElement;
+    const rows = Array.from(host.querySelectorAll('ion-item'), row => row.textContent);
+    expect(rows[0]).toContain('09/12/2026');
+    expect(rows[0]).not.toContain('08/12/2026');
+    expect(rows[1]).toContain('01/01/2027');
+    expect(rows[2]).not.toMatch(/[0-9]{2}[/][0-9]{2}[/][0-9]{4}/);
+  });
+
   it('switches between non-overdue and overdue lists, without mixing them', () => {
     tasks$.next([task('Pendiente antigua', '2000-01-01'), task('Sin programar')]);
     fixture.detectChanges();
