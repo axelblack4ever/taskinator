@@ -1,19 +1,63 @@
 import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BehaviorSubject } from 'rxjs';
+import { Task, TaskPriority } from '../models/task.model';
+import { TaskService } from '../services/task.service';
 import { TasksPage } from './tasks.page';
 
 describe('TasksPage', () => {
   let component: TasksPage;
   let fixture: ComponentFixture<TasksPage>;
+  let tasks$: BehaviorSubject<Task[]>;
+
+  const task = (title: string, due_date?: string, completed = false): Task => ({
+    title, due_date, completed, priority: TaskPriority.Low, is_important: false, is_frog: false,
+  });
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    tasks$ = new BehaviorSubject<Task[]>([]);
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: TaskService, useValue: { tasks$ } }],
+    });
     fixture = TestBed.createComponent(TasksPage);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('only treats incomplete tasks before the local calendar day as overdue', () => {
+    const yesterday = task('Ayer', '2026-12-08');
+    const others = [
+      task('Hoy', '2026-12-09'), task('Mañana', '2026-12-10'),
+      task('Sin fecha'), task('Completada ayer', '2026-12-08', true),
+    ];
+    const now = new Date(2026, 11, 9, 0, 5);
+    expect(component.visibleTasks([yesterday, ...others], now)).toEqual(others);
+    component.showOverdue = true;
+    expect(component.visibleTasks([yesterday, ...others], now)).toEqual([yesterday]);
+  });
+
+  it('switches between non-overdue and overdue lists, without mixing them', () => {
+    tasks$.next([task('Pendiente antigua', '2000-01-01'), task('Sin programar')]);
+    fixture.detectChanges();
+    const host: HTMLElement = fixture.nativeElement;
+    const toggle = () => {
+      const button = host.querySelector<HTMLElement>('ion-button[fill="outline"]')!;
+      button.click();
+      fixture.detectChanges();
+    };
+    const titles = () => Array.from(host.querySelectorAll('ion-item h2'), node => node.textContent);
+    expect(titles()).toEqual(['Sin programar']);
+    expect(host.textContent).toContain('Mostrar vencidas');
+    toggle();
+    expect(titles()).toEqual(['Pendiente antigua']);
+    expect(host.textContent).toContain('Volver a tareas');
+
+    tasks$.next([task('Pendiente antigua', '2000-01-01', true), task('Sin programar')]);
+    fixture.detectChanges();
+    expect(titles()).toEqual([]);
+    expect(host.textContent).toContain('No tienes tareas vencidas.');
+
+    toggle();
+    expect(titles()).toEqual(['Pendiente antigua', 'Sin programar']);
   });
 });

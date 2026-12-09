@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { AsyncPipe, DatePipe, NgFor, NgIf } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { IonButton, IonContent, IonHeader, IonItem, IonLabel, IonList, IonTitle, IonToolbar } from '@ionic/angular/standalone';
+import { Task } from '../models/task.model';
 import { TaskService } from '../services/task.service';
 import { TaskActionsComponent } from './task-actions.component';
 
@@ -16,6 +17,15 @@ import { TaskActionsComponent } from './task-actions.component';
 export class TasksPage {
   loading = false;
   loadError = false;
+  showOverdue = false;
+
+  visibleTasks(tasks: readonly Task[], now = new Date()): Task[] {
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return tasks.filter(task => {
+      const overdue = !task.completed && !!task.due_date && task.due_date < today;
+      return overdue === this.showOverdue;
+    });
+  }
 
   constructor(readonly taskService: TaskService) {}
 

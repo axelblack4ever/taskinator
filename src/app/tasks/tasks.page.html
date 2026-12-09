@@ -7,24 +7,32 @@
 <ion-content [fullscreen]="true">
   <div class="ion-padding">
     <ion-button routerLink="/tabs/tasks/new" [queryParams]="{ from: 'tasks' }">Nueva tarea</ion-button>
+    <ion-button *ngIf="!loading && !loadError" fill="outline" (click)="showOverdue = !showOverdue">
+      {{ showOverdue ? 'Volver a tareas' : 'Mostrar vencidas' }}
+    </ion-button>
     <p *ngIf="loading">Cargando tareas…</p>
     <p *ngIf="loadError" role="alert">No se pudieron cargar las tareas.</p>
     <ion-button *ngIf="loadError" fill="clear" (click)="ionViewWillEnter()">Reintentar</ion-button>
   </div>
   <ng-container *ngIf="!loading && !loadError">
     <ng-container *ngIf="taskService.tasks$ | async as tasks">
-      <p *ngIf="tasks.length === 0" class="ion-padding">Aún no tienes tareas.</p>
-      <ion-list *ngIf="tasks.length">
-        <ion-item *ngFor="let task of tasks">
-          <ion-label>
-            <h2>{{ task.title }}</h2>
-            <p *ngIf="task.description">{{ task.description }}</p>
-            <p *ngIf="task.due_date">{{ task.due_date | date:'dd/MM/yyyy':'UTC' }}</p>
-            <p *ngIf="task.completed">Completada</p>
-            <app-task-actions *ngIf="task.id != null" [taskId]="task.id!" [returnToTasks]="true"></app-task-actions>
-          </ion-label>
-        </ion-item>
-      </ion-list>
+      <ng-container *ngIf="visibleTasks(tasks) as visible">
+        <h2 *ngIf="showOverdue" class="ion-padding-horizontal" id="overdue-heading">Vencidas</h2>
+        <p *ngIf="visible.length === 0" class="ion-padding" role="status">
+          {{ showOverdue ? 'No tienes tareas vencidas.' : (tasks.length ? 'No tienes otras tareas.' : 'Aún no tienes tareas.') }}
+        </p>
+        <ion-list *ngIf="visible.length" [attr.aria-labelledby]="showOverdue ? 'overdue-heading' : null">
+          <ion-item *ngFor="let task of visible">
+            <ion-label>
+              <h2>{{ task.title }}</h2>
+              <p *ngIf="task.description">{{ task.description }}</p>
+              <p *ngIf="task.due_date">{{ task.due_date | date:'dd/MM/yyyy':'UTC' }}</p>
+              <p *ngIf="task.completed">Completada</p>
+              <app-task-actions *ngIf="task.id != null" [taskId]="task.id!" [returnToTasks]="true"></app-task-actions>
+            </ion-label>
+          </ion-item>
+        </ion-list>
+      </ng-container>
     </ng-container>
   </ng-container>
 </ion-content>
