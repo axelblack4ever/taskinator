@@ -1,8 +1,7 @@
 // src/app/services/auth.service.ts
-import { Injectable } from '@angular/core';
-import { Router } from '@angular/router';
-import { BehaviorSubject, Observable, from, of } from 'rxjs';
-import { map, tap, catchError } from 'rxjs/operators';
+import { DOCUMENT } from '@angular/common';
+import { Inject, Injectable } from '@angular/core';
+import { BehaviorSubject, Observable, combineLatest, distinctUntilChanged, filter, map } from 'rxjs';
 import { SupabaseService } from './supabase.service';
 import { ErrorService } from './error.service';
 
@@ -40,7 +39,7 @@ export class AuthService {
   
   constructor(
     private supabase: SupabaseService,
-    private router: Router,
+    @Inject(DOCUMENT) private document: Document,
     private errorService: ErrorService
   ) {
     // Inicializar el estado de autenticación
@@ -50,81 +49,30 @@ export class AuthService {
   /**
    * Inicializa el estado de autenticación al cargar la aplicación
    */
-  private async initializeAuth(): Promise<void> {
+  private initializeAuth(): void {
     try {
       this._authLoading.next(true);
       
-      // Obtener la sesión actual
-      const { data } = await this.supabase.client.auth.getSession();
-      
-      // Actualizar el BehaviorSubject con el usuario actual
-      this._currentUser.next(data.session?.user || null);
-      
-      // Configurar el listener para cambios en la autenticación
-      const { data: authListener } = this.supabase.client.auth.onAuthStateChange(
-        (event, session) => {
-          console.log('Auth state changed:', event);
-          this._currentUser.next(session?.user || null);
-          
-          // Redirigir según el evento de autenticación
-          if (event === 'SIGNED_IN') {
-            this.router.navigate(['/tabs/today']);
-          } else if (event === 'SIGNED_OUT') {
-            this.router.navigate(['/login']);
-          }
+      this.supabase.client.auth.onAuthStateChange((event, session) => {
+        const previousId = this._currentUser.value?.id;
+        const nextUser = session?.user ?? null;
+        this._currentUser.next(nextUser);
+        if (event === 'INITIAL_SESSION') {
+          this._authInitialized.next(true);
+          this._authLoading.next(false);
         }
-      );
-      
-      this._authInitialized.next(true);
-    } catch (error) {
-      const appError = this.errorService.handleError(error, { operation: 'initializeAuth' });
-      console.error('Error initializing auth:', appError);
+        // Un nuevo contexto elimina también la caché y las páginas retenidas por Ionic.
+        if (previousId && previousId !== nextUser?.id) {
+          this.document.defaultView?.location.replace('/login');
+        }
+      });
+    } catch {
       this._currentUser.next(null);
-    } finally {
+      this._authInitialized.next(true);
       this._authLoading.next(false);
     }
   }
-  
-  /**
-   * Registra un nuevo usuario con email y contraseña
-   */
-  async signUp(email: string, password: string, name?: string): Promise<AuthResponse> {
-    try {
-      this._authLoading.next(true);
-      const { data, error } = await this.supabase.client.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            name: name || email.split('@')[0] // Usar nombre o primera parte del email
-          }
-        }
-      });
-      
-      if (error) throw error;
-      
-      return {
-        session: data.session ? { ...data.session, expires_at: data.session.expires_at ?? 0 } : null,
-        user: data.user,
-        error: null
-      };
-    } catch (error) {
-      const appError = this.errorService.handleError(error, { 
-        operation: 'signUp',
-        email,
-        name
-      });
-      
-      return {
-        session: null,
-        user: null,
-        error: appError
-      };
-    } finally {
-      this._authLoading.next(false);
-    }
-  }
-  
+
   /**
    * Inicia sesión con email y contraseña
    */
@@ -165,7 +113,7 @@ export class AuthService {
   async signOut(): Promise<boolean> {
     try {
       this._authLoading.next(true);
-      const { error } = await this.supabase.client.auth.signOut();
+      const { error } = await this.supabase.client.auth.signOut({ scope: 'local' });
       
       if (error) throw error;
       
@@ -187,7 +135,7 @@ export class AuthService {
     try {
       this._authLoading.next(true);
       const { error } = await this.supabase.client.auth.resetPasswordForEmail(email, {
-        redirectTo: window.location.origin + '/reset-password'
+        redirectTo: this.document.location.origin + '/reset-password'
       });
       
       if (error) throw error;
@@ -267,8 +215,10 @@ export class AuthService {
    * Verifica si el usuario está autenticado
    */
   isAuthenticated(): Observable<boolean> {
-    return this._currentUser.asObservable().pipe(
-      map(user => !!user)
+    return combineLatest([this._authInitialized, this._currentUser]).pipe(
+      filter(([initialized]) => initialized),
+      map(([, user]) => !!user),
+      distinctUntilChanged(),
     );
   }
   

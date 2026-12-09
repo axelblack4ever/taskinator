@@ -4,9 +4,20 @@ import { authGuard, publicGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
   {
+    path: 'reset-password',
+    loadComponent: () => import('./account-link/account-link.page').then(m => m.AccountLinkPage),
+    data: { linkType: 'recovery' },
+  },
+  {
+    path: 'activate-account',
+    loadComponent: () => import('./account-link/account-link.page').then(m => m.AccountLinkPage),
+    data: { linkType: 'invite' },
+  },
+  {
     path: '',
     loadChildren: () => import('./tabs/tabs.routes').then(m => m.routes),
-    canActivate: [authGuard]
+    canActivate: [authGuard],
+    canActivateChild: [authGuard],
   },
   {
     path: 'login',

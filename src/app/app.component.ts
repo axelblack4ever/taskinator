@@ -160,8 +160,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   async logout() {
     try {
-      await this.authService.signOut();
-      this.router.navigateByUrl('/login');
+      if (await this.authService.signOut()) await this.router.navigateByUrl('/login');
     } catch (error) {
       console.error('Error al cerrar sesión:', error);
     }

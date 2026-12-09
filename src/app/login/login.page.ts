@@ -43,11 +43,11 @@ import { AuthService } from '../services/auth.service';
 })
 export class LoginPage implements OnInit {
   loginForm: FormGroup;
-  registerForm: FormGroup;
   resetPasswordForm: FormGroup;
   isLoading = false;
-  currentMode: 'login' | 'register' | 'reset' = 'login';
-  redirectUrl: string = '/tabs/today';
+  currentMode: 'login' | 'reset' = 'login';
+  redirectUrl = '/tabs/today';
+  status = '';
 
   constructor(
     private formBuilder: FormBuilder,
@@ -58,15 +58,8 @@ export class LoginPage implements OnInit {
   ) {
     this.loginForm = this.formBuilder.group({
       email: ['', [Validators.required, Validators.email]],
-      password: ['', [Validators.required, Validators.minLength(6)]]
+      password: ['', Validators.required]
     });
-
-    this.registerForm = this.formBuilder.group({
-      name: ['', Validators.required],
-      email: ['', [Validators.required, Validators.email]],
-      password: ['', [Validators.required, Validators.minLength(6)]],
-      confirmPassword: ['', Validators.required]
-    }, { validator: this.checkPasswords });
 
     this.resetPasswordForm = this.formBuilder.group({
       email: ['', [Validators.required, Validators.email]]
@@ -74,30 +67,11 @@ export class LoginPage implements OnInit {
   }
 
   ngOnInit() {
-    // Obtener la URL de redirección si existe
-    this.route.queryParams.subscribe(params => {
-      if (params['redirectUrl']) {
-        this.redirectUrl = params['redirectUrl'];
-      }
-    });
-
-    // Comprobar si el usuario ya está autenticado
-    this.authService.isAuthenticated().subscribe(isAuthenticated => {
-      if (isAuthenticated) {
-        this.router.navigateByUrl(this.redirectUrl);
-      }
-    });
-  }
-
-  // Validador personalizado para comprobar que las contraseñas coinciden
-  checkPasswords(group: FormGroup) {
-    const password = group.get('password')?.value;
-    const confirmPassword = group.get('confirmPassword')?.value;
-    return password === confirmPassword ? null : { notSame: true };
+    this.redirectUrl = safeReturnPath(this.route.snapshot.queryParamMap.get('redirectUrl'));
   }
 
   async login() {
-    if (this.loginForm.invalid) {
+    if (this.loginForm.invalid || this.isLoading) {
       return;
     }
 
@@ -112,73 +86,34 @@ export class LoginPage implements OnInit {
       }
 
       if (session) {
-        this.router.navigateByUrl(this.redirectUrl);
+        await this.router.navigateByUrl(this.redirectUrl, { replaceUrl: true });
       }
-    } catch (error: any) {
-      this.showToast(error.message || 'Error al iniciar sesión');
-    } finally {
-      this.isLoading = false;
-    }
-  }
-
-  async register() {
-    if (this.registerForm.invalid) {
-      return;
-    }
-
-    this.isLoading = true;
-    const { name, email, password } = this.registerForm.value;
-
-    try {
-      const { user, error } = await this.authService.signUp(email, password, name);
-      
-      if (error) {
-        throw error;
-      }
-
-      if (user) {
-        // Mostrar mensaje de confirmación si se requiere verificación de email
-        if (!user.email_confirmed_at) {
-          this.showToast('Se ha enviado un email de confirmación a tu correo');
-          this.currentMode = 'login';
-        } else {
-          this.router.navigateByUrl(this.redirectUrl);
-        }
-      }
-    } catch (error: any) {
-      this.showToast(error.message || 'Error al registrarse');
+    } catch {
+      await this.showToast('No se pudo iniciar sesión. Revisa el correo y la contraseña e inténtalo de nuevo.');
     } finally {
       this.isLoading = false;
     }
   }
 
   async resetPassword() {
-    if (this.resetPasswordForm.invalid) {
-      return;
-    }
+    if (this.resetPasswordForm.invalid || this.isLoading) return;
 
     this.isLoading = true;
     const { email } = this.resetPasswordForm.value;
-
     try {
-      const { success, error } = await this.authService.resetPassword(email);
-      
-      if (error) {
-        throw error;
-      }
-
-      if (success) {
-        this.showToast('Se ha enviado un email para restablecer tu contraseña');
-        this.currentMode = 'login';
-      }
-    } catch (error: any) {
-      this.showToast(error.message || 'Error al restablecer la contraseña');
+      // La respuesta que ve la persona no confirma la existencia de una cuenta.
+      await this.authService.resetPassword(email.trim());
+      this.status = 'Si existe una cuenta con ese correo, recibirás un enlace. Revisa también el correo no deseado.';
+      this.currentMode = 'login';
+    } catch {
+      this.status = 'No se pudo tramitar la solicitud. Inténtalo más tarde.';
     } finally {
       this.isLoading = false;
     }
   }
 
-  switchMode(mode: 'login' | 'register' | 'reset') {
+  switchMode(mode: 'login' | 'reset') {
+    this.status = '';
     this.currentMode = mode;
   }
 
@@ -190,4 +125,10 @@ export class LoginPage implements OnInit {
     });
     toast.present();
   }
+}
+/** Only return to a same-app, authenticated tab route. */
+export function safeReturnPath(value: string | null): string {
+  return value && /^\/tabs(?:\/[a-zA-Z0-9._~-]+)+(?:[?#][^\s\\]*)?$/.test(value)
+    && !value.split(/[/?#]/).some(part => part === '.' || part === '..')
+    ? value : '/tabs/today';
 }
