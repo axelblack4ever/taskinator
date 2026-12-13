@@ -13,7 +13,9 @@ import {
   IonButton,
   IonIcon,
   IonAlert,
-  IonPopover
+  IonPopover,
+  IonRefresher,
+  IonRefresherContent
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import { informationCircle, refreshOutline, checkmark } from 'ionicons/icons';
@@ -39,7 +41,9 @@ import { TaskDetailResponse } from '../../models/task.model';
     IonButton,
     IonIcon,
     IonAlert,
-    IonPopover
+    IonPopover,
+    IonRefresher,
+    IonRefresherContent
   ]
 })
 export class EatTheFrogPage implements OnInit {
@@ -47,6 +51,7 @@ export class EatTheFrogPage implements OnInit {
   currentFrog: TaskDetailResponse | null = null;
   rotationsLeft = 3;
   completing = false;
+  loadingFrogs = false;
   completedForNow = false;
   nextFrogPromptOpen = false;
   readonly nextFrogButtons = [
@@ -65,18 +70,35 @@ export class EatTheFrogPage implements OnInit {
   }
 
   async loadFrogTasks() {
+    if (this.loadingFrogs || this.completing) { return; }
+    this.loadingFrogs = true;
     try {
-      this.rotationsLeft = 3;
-      this.frogTasks = await this.taskService.getFrogTasks();
-      this.currentFrog = this.frogTasks[0] || null;
+      const currentId = this.currentFrog?.id;
+      const pending = await this.taskService.getFrogTasks();
+      const currentIndex = currentId == null ? -1 : pending.findIndex(task => task.id === currentId);
+      this.frogTasks = currentIndex > 0
+        ? [...pending.slice(currentIndex), ...pending.slice(0, currentIndex)]
+        : pending;
+      this.currentFrog = this.frogTasks[0] ?? null;
+      if (!this.currentFrog) { this.completedForNow = false; }
     } catch (error) {
       console.error('Error loading frog tasks', error);
+    } finally {
+      this.loadingFrogs = false;
+    }
+  }
+
+  async refreshFrogs(refresher: Pick<IonRefresher, 'complete'>) {
+    try {
+      await this.loadFrogTasks();
+    } finally {
+      await refresher.complete();
     }
   }
 
   async completeCurrentFrog() {
     const id = this.currentFrog?.id;
-    if (id == null || this.completing || this.completedForNow) { return; }
+    if (id == null || this.loadingFrogs || this.completing || this.completedForNow) { return; }
     this.completing = true;
     try {
       await this.taskService.toggleTaskCompletion(id, true);
@@ -104,7 +126,7 @@ export class EatTheFrogPage implements OnInit {
   }
 
   async rotateFrog() {
-    if (this.completing || this.completedForNow || this.rotationsLeft <= 0 || this.frogTasks.length <= 1) { return; }
+    if (this.loadingFrogs || this.completing || this.completedForNow || this.rotationsLeft <= 0 || this.frogTasks.length <= 1) { return; }
     this.rotationsLeft--;
     this.frogTasks.push(this.frogTasks.shift()!);
     this.currentFrog = this.frogTasks[0] || null;

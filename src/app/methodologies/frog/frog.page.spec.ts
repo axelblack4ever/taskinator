@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideIonicAngular } from '@ionic/angular/standalone';
+import { By } from '@angular/platform-browser';
+import { IonRefresher, provideIonicAngular } from '@ionic/angular/standalone';
 import { TaskDetailResponse, TaskPriority } from '../../models/task.model';
 import { TaskService } from '../../services/task.service';
 import { EatTheFrogPage } from './frog.page';
@@ -103,5 +104,60 @@ describe('EatTheFrogPage', () => {
   it('only writes once while completion is pending', async () => {
     await Promise.all([page.completeCurrentFrog(), page.completeCurrentFrog()]);
     expect(complete).toHaveBeenCalledOnceWith(1, true);
+  });
+  it('reloads pending frogs from an empty screen when Ionic emits ionRefresh', async () => {
+    getFrogTasks.and.resolveTo([]);
+    await page.loadFrogTasks();
+    fixture.detectChanges();
+    expect(page.currentFrog).toBeNull();
+
+    const refresher = fixture.debugElement.query(By.directive(IonRefresher));
+    const finish = spyOn(refresher.injector.get(IonRefresher), 'complete').and.resolveTo(undefined);
+    getFrogTasks.and.resolveTo([second]);
+    getFrogTasks.calls.reset();
+    refresher.nativeElement.dispatchEvent(new CustomEvent('ionRefresh', { bubbles: true }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(getFrogTasks).toHaveBeenCalledTimes(1);
+    expect(finish).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelector('h2')?.textContent).toBe(second.title);
+  });
+
+  it('removes a frog completed elsewhere when refreshing', async () => {
+    const finish = jasmine.createSpy().and.resolveTo(undefined);
+    getFrogTasks.and.resolveTo([second]);
+
+    await page.refreshFrogs({ complete: finish });
+
+    expect(page.frogTasks).toEqual([second]);
+    expect(page.currentFrog).toEqual(second);
+    expect(finish).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves the current frog and the rotation limit across refreshes', async () => {
+    await page.rotateFrog();
+    const updatedSecond = { ...second, title: 'Rana actualizada' };
+    getFrogTasks.and.resolveTo([first, updatedSecond]);
+
+    await page.refreshFrogs({ complete: jasmine.createSpy().and.resolveTo(undefined) });
+
+    expect(page.currentFrog).toEqual(updatedSecond);
+    expect(page.rotationsLeft).toBe(2);
+    await page.rotateFrog();
+    expect(page.currentFrog).toEqual(first);
+  });
+
+  it('stops the refresher and retains existing frogs when the reload fails', async () => {
+    spyOn(console, 'error');
+    const finish = jasmine.createSpy().and.resolveTo(undefined);
+    getFrogTasks.and.rejectWith(new Error('reload failed'));
+
+    await page.refreshFrogs({ complete: finish });
+
+    expect(page.frogTasks).toEqual([first, second]);
+    expect(page.currentFrog).toEqual(first);
+    expect(page.loadingFrogs).toBeFalse();
+    expect(finish).toHaveBeenCalledTimes(1);
   });
 });
