@@ -13,8 +13,7 @@ import {
   IonButton,
   IonIcon,
   IonAlert,
-  IonPopover,
-  ModalController
+  IonPopover
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import { informationCircle, refreshOutline, checkmark } from 'ionicons/icons';
@@ -47,10 +46,16 @@ export class EatTheFrogPage implements OnInit {
   frogTasks: TaskDetailResponse[] = [];
   currentFrog: TaskDetailResponse | null = null;
   rotationsLeft = 3;
+  completing = false;
+  completedForNow = false;
+  nextFrogPromptOpen = false;
+  readonly nextFrogButtons = [
+    { text: 'No', role: 'cancel' },
+    { text: 'Sí', role: 'confirm' }
+  ];
 
   constructor(
-    private taskService: TaskService,
-    private modalController: ModalController
+    private taskService: TaskService
   ) {
     addIcons({ informationCircle, refreshOutline, checkmark });
   }
@@ -70,53 +75,38 @@ export class EatTheFrogPage implements OnInit {
   }
 
   async completeCurrentFrog() {
-    if (!this.currentFrog) { return; }
+    const id = this.currentFrog?.id;
+    if (id == null || this.completing || this.completedForNow) { return; }
+    this.completing = true;
     try {
-      await this.taskService.toggleTaskCompletion(this.currentFrog.id!, true);
-      await this.showNextFrogModal();
+      await this.taskService.toggleTaskCompletion(id, true);
+      this.frogTasks = this.frogTasks.filter(task => task.id !== id);
+      this.currentFrog = this.frogTasks[0] ?? null;
+      this.rotationsLeft = 3;
+      this.completedForNow = this.currentFrog !== null;
+      this.nextFrogPromptOpen = this.completedForNow;
     } catch (error) {
       console.error('Error completing frog task', error);
+    } finally {
+      this.completing = false;
     }
+  }
+
+  onNextFrogDismiss(role?: string) {
+    this.nextFrogPromptOpen = false;
+    if (role === 'confirm') {
+      this.resumeFrog();
+    }
+  }
+
+  resumeFrog() {
+    this.completedForNow = false;
   }
 
   async rotateFrog() {
-    if (this.rotationsLeft <= 0 || this.frogTasks.length <= 1) { return; }
+    if (this.completing || this.completedForNow || this.rotationsLeft <= 0 || this.frogTasks.length <= 1) { return; }
     this.rotationsLeft--;
     this.frogTasks.push(this.frogTasks.shift()!);
     this.currentFrog = this.frogTasks[0] || null;
-  }
-
-  async showNextFrogModal() {
-    const modal = await this.modalController.create({
-      component: IonAlert,
-      componentProps: {
-        header: '¿Quieres comerte otra rana?',
-        buttons: [
-          {
-            text: 'No',
-            role: 'cancel'
-          },
-          {
-            text: 'Sí',
-            role: 'confirm'
-          }
-        ]
-      }
-    });
-    await modal.present();
-    const { role } = await modal.onDidDismiss();
-
-    if (role === 'confirm') {
-      await this.loadFrogTasks();
-    } else {
-      const congratsModal = await this.modalController.create({
-        component: IonAlert,
-        componentProps: {
-          header: '¡Enhorabuena por comerte tu rana del día! 🐸',
-          buttons: ['Ok']
-        }
-      });
-      await congratsModal.present();
-    }
   }
 }

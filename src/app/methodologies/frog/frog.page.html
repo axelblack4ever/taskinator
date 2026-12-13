@@ -18,7 +18,19 @@
     <p>¡Has acabado con la plaga de ranas por hoy!</p>
   </div>
 
-  <ion-grid *ngIf="currentFrog">
+  <div *ngIf="completedForNow" class="no-frogs">
+    <p>¡Enhorabuena por comerte tu rana del día! 🐸</p>
+    <ion-button (click)="resumeFrog()">Ver siguiente rana</ion-button>
+  </div>
+
+  <ion-alert
+    [isOpen]="nextFrogPromptOpen"
+    header="¿Quieres comerte otra rana?"
+    [buttons]="nextFrogButtons"
+    (didDismiss)="onNextFrogDismiss($event.detail.role)"
+  ></ion-alert>
+
+  <ion-grid *ngIf="currentFrog && !completedForNow">
     <ion-row class="frog-image-row">
       <ion-col class="ion-text-center">
         <div class="frog-emoji">🐸</div>
@@ -32,7 +44,7 @@
     </ion-row>
     <ion-row class="frog-actions-row">
       <ion-col size="6" class="ion-text-center">
-        <ion-button (click)="completeCurrentFrog()">
+        <ion-button (click)="completeCurrentFrog()" [disabled]="completing">
           <ion-icon name="checkmark" slot="start"></ion-icon>
           Completar
           <ion-icon name="information-circle" (click)="$event.stopPropagation(); infoComplete.present($event)" slot="end"></ion-icon>
@@ -46,7 +58,7 @@
         </ion-popover>
       </ion-col>
       <ion-col size="6" class="ion-text-center">
-        <ion-button (click)="rotateFrog()" [disabled]="rotationsLeft<=0">
+        <ion-button (click)="rotateFrog()" [disabled]="completing || rotationsLeft <= 0 || frogTasks.length <= 1">
           <ion-icon name="refresh-outline" slot="start"></ion-icon>
           Rotar Rana
           <ion-icon name="information-circle" (click)="$event.stopPropagation(); infoRotate.present($event)" slot="end"></ion-icon>
