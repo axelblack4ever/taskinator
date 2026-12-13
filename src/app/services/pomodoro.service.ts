@@ -51,6 +51,7 @@ export class PomodoroService implements OnDestroy {
   // Para manejar la limpieza de suscripciones
   private destroy$ = new Subject<void>();
   private timerSubscription?: Subscription;
+  private pausedPhase?: PomodoroState.WORK | PomodoroState.SHORT_BREAK | PomodoroState.LONG_BREAK;
 
   constructor() {}
 
@@ -96,12 +97,10 @@ export class PomodoroService implements OnDestroy {
     this.timerSubscription?.unsubscribe();
 
     const currentStatus = this._status.getValue();
-    let newState = currentStatus.state;
-
-    // Si está en IDLE o PAUSED, cambiar a WORK
-    if (currentStatus.state === PomodoroState.IDLE || currentStatus.state === PomodoroState.PAUSED) {
-      newState = PomodoroState.WORK;
-    }
+    const newState = currentStatus.state === PomodoroState.PAUSED
+      ? (this.pausedPhase ?? PomodoroState.WORK)
+      : currentStatus.state === PomodoroState.IDLE ? PomodoroState.WORK : currentStatus.state;
+    this.pausedPhase = undefined;
 
     this._status.next({
       ...currentStatus,
@@ -132,7 +131,8 @@ export class PomodoroService implements OnDestroy {
     this.timerSubscription?.unsubscribe();
     
     const currentStatus = this._status.getValue();
-    if (currentStatus.state !== PomodoroState.IDLE) {
+    if (currentStatus.state !== PomodoroState.IDLE && currentStatus.state !== PomodoroState.PAUSED) {
+      this.pausedPhase = currentStatus.state;
       this._status.next({
         ...currentStatus,
         state: PomodoroState.PAUSED
@@ -143,6 +143,7 @@ export class PomodoroService implements OnDestroy {
   // Detener el temporizador y reiniciar
   resetTimer(): void {
     this.timerSubscription?.unsubscribe();
+    this.pausedPhase = undefined;
     
     this._status.next({
       state: PomodoroState.IDLE,
@@ -162,6 +163,10 @@ export class PomodoroService implements OnDestroy {
   // Manejar la finalización del temporizador
   private handleTimerCompleted(): void {
     const currentStatus = this._status.getValue();
+    const completedPhase = currentStatus.state === PomodoroState.PAUSED
+      ? this.pausedPhase
+      : currentStatus.state;
+    this.pausedPhase = undefined;
     let newState: PomodoroState;
     let newTimeRemaining: number;
     let newTotalTime: number;
@@ -169,7 +174,7 @@ export class PomodoroService implements OnDestroy {
     let currentCycle = currentStatus.currentCycle;
 
     // Determinar el siguiente estado basado en el estado actual
-    if (currentStatus.state === PomodoroState.WORK) {
+    if (completedPhase === PomodoroState.WORK) {
       // Incrementar pomodoros completados
       pomodorosCompleted++;
       
@@ -190,7 +195,7 @@ export class PomodoroService implements OnDestroy {
       newTotalTime = this._settings.workDuration;
       
       // Incrementar el ciclo solo después de un descanso
-      currentCycle = (currentStatus.state === PomodoroState.LONG_BREAK) ? 1 : currentCycle + 1;
+      currentCycle = (completedPhase === PomodoroState.LONG_BREAK) ? 1 : currentCycle + 1;
     }
 
     // Reproducir sonido de notificación
